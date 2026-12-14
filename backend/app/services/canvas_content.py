@@ -240,6 +240,9 @@ class CanvasContentSync:
                 item.status = "skipped_type"
                 continue
             item.role = self._role(ref, ext, filename, primaries)
+            if ext in _VIDEO_EXT and not s.transcribe_recordings:
+                item.status, item.note = "skipped_video", "Recordings aren't transcribed on this server"
+                continue
             if meta.get("locked_for_user") or not meta.get("url"):
                 item.status, item.note = "locked", meta.get("lock_explanation") and _text(meta["lock_explanation"])[:200]
                 continue

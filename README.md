@@ -6,6 +6,8 @@ This is our "Innovating Education" hackathon entry, built on top of **RMIT 1NE**
 
 The AI student is grounded in the student's own lecture slides, lab notebooks and recordings, pulled from their own Canvas account.
 
+**Putting it online for real students:** follow [DEPLOY.md](DEPLOY.md). It runs on free tiers (Vercel, Render, Supabase and Groq) and takes about 30 minutes.
+
 ## What's in the box
 
 | Part | What it does |
@@ -14,6 +16,7 @@ The AI student is grounded in the student's own lecture slides, lab notebooks an
 | **Understanding Map** | A map of the week's ideas, built from the course concept graph, with how well you explained each one. Reteach restarts on just the shaky ideas and gaps. |
 | **Ask** | A study chat that answers from your Canvas data (deadlines, courses) and your lecture evidence, with citations. |
 | **Brainstorm** | Multiple-choice quizzes written from your own slides, each question citing the slide it came from. |
+| **Courses** | Students connect Canvas with a personal access token and load each course from the app. Loading runs in the background with progress. |
 | **Canvas sync** | Pulls your courses, assignments, modules and files with your own Canvas token. |
 | **Ingestion** | Turns slide PDFs, lab notebooks and lecture recordings into searchable chunks and a concept graph. |
 
@@ -98,16 +101,27 @@ If `node` isn't on your PATH, add it first, for example `export PATH=/path/to/no
 
 Then open <http://localhost:5173>.
 
-The frontend talks to the backend at `http://localhost:8000` (set as `API_BASE` in `frontend/src/app/core/api.service.ts`). The backend already allows `http://localhost:5173` through CORS, so you don't need to change anything if you use these ports.
+The frontend talks to the backend at `http://localhost:8000` (set in `frontend/public/config.js`, which also turns demo mode on locally). The backend already allows `http://localhost:5173` through CORS, so you don't need to change anything if you use these ports.
 
 ### Check it's working
 
 - <http://localhost:8000/health> should return `status: ok`, and tells you whether an LLM is enabled and which storage is in use.
 - On the login screen, click **Continue with Canvas** to sign in as the demo student, or sign up with an email and password.
 
+### Try it without a real Canvas account
+
+`backend/devtools/fake_canvas.py` is a tiny stand-in for the Canvas API with one sample course (three weeks of generated slides, a recording and an assignment). It lets you test the whole sign-up → connect Canvas → load course → teach flow locally:
+
+```
+cd backend
+.venv/bin/python -m devtools.fake_canvas          # terminal 4, listens on port 9000
+```
+
+Then set `CANVAS_BASE_URL=http://localhost:9000` in `backend/.env`, restart the backend, sign up in the app, open **Courses** and paste the token `demo-token-pupil-123`.
+
 ### Put your own course in
 
-The demo needs a student with ingested course material. Use the command-line tools from `backend/`:
+In the app, students do this themselves on the **Courses** page: connect Canvas, then **Load this course**. You can also use the command-line tools from `backend/`:
 
 | Command | What it does |
 | ------- | ------------ |
@@ -121,7 +135,8 @@ The demo needs a student with ingested course material. Use the command-line too
 
 | Command | What it does |
 | ------- | ------------ |
-| `cd backend && make test` | Run the backend test suite |
+| `cd backend && make test` | Run the backend test suite (SQLite) |
+| `TEST_DATABASE_URL=postgresql://... python -m pytest` | Run the same tests against Postgres + pgvector, like the hosted setup |
 | `cd backend && make lint` | Lint the backend with ruff |
 | `cd frontend && npm run build` | Build the frontend into `dist/` |
 | `cd frontend && npm test` | Run the frontend tests |
@@ -130,7 +145,8 @@ The demo needs a student with ingested course material. Use the command-line too
 
 | Route | Screen | What it does |
 | ----- | ------ | ------------ |
-| `/login` | Login / sign up | Canvas demo button, or email and password with validation |
+| `/login` | Login / sign up | Email and password with validation; the Canvas demo button only appears in demo mode |
+| `/courses` | Your courses | Connect Canvas, load courses with live progress, remove a course's material, disconnect, delete your account |
 | `/` | Home | This week's card, streak, your subjects with week strips, and the concepts you keep missing |
 | `/setup` | New teaching session | Pick subject, one week, a range or any weeks, tick the files, choose a persona, voice or text, and a length of 10, 15 or 25 minutes |
 | `/session` | Teaching session | Teach the AI student by voice or text, ask for a hint, watch the timer, end when you're done |
@@ -166,7 +182,7 @@ Canvas ──► sync (courses, assignments, modules, files)
    (all scoped to student + course + weeks + ticked files)
 ```
 
-- **Storage:** local SQLite by default. Set `DATABASE_URL` to a Postgres/Supabase database to use pgvector.
+- **Storage:** local SQLite by default. Set `DATABASE_URL` to a Postgres/Supabase database to use pgvector (this is what the hosted app uses; all tables are created automatically on first start).
 - **LLM:** any OpenAI-compatible endpoint, including a local Ollama server. With no LLM configured, the app still works: replies come from a key-term check, answers are extractive, and the graph uses heuristic extraction.
 - **Embeddings:** local `fastembed` by default (`BAAI/bge-small-en-v1.5`).
 - **Transcription:** `faster-whisper`, cached by file hash so a recording is only transcribed once.
@@ -182,12 +198,19 @@ Canvas ──► sync (courses, assignments, modules, files)
 - Media links are signed and expire.
 - Canvas access uses documented REST endpoints only. LTI tools are recorded as external links and never scraped.
 - Errors returned to the client never include internals such as SQL or stack traces.
-- The demo sign-in is disabled when `APP_ENV=production`.
+- The demo sign-in is disabled when `APP_ENV=production`, and the hosted frontend never shows sample data.
+- Login and sign-up are rate-limited per IP, and teaching and Ask Pupil per student, so one account can't use up the shared AI quota.
+- Students can delete their account and everything stored for it from the Courses page (it asks for the password again).
 
 ## Project structure
 
 ```
+render.yaml               Render Blueprint for the backend (see DEPLOY.md)
+.github/workflows/        tests on every push, plus a weekly keep-alive ping
+
 backend/
+  Dockerfile              the hosted backend image (requirements-hosted.txt)
+  devtools/fake_canvas.py a stand-in Canvas API for local testing
   app/
     main.py               FastAPI app and routes
     api/                  auth, canvas, ingestion, resources, study, query, academic, pupil
@@ -203,14 +226,16 @@ backend/
 
 frontend/
   src/app/
-    pages/                login, home, setup, session, understanding-map, ask
+    pages/                login, home, setup, session, understanding-map, ask, courses
     shared/               layout, avatar, brand, icon, status icon
-    core/                 api service, auth, interceptor, models, mock-data
+    core/                 api service, auth, interceptor, models, mock-data, config
+  public/config.js        backend address + demo mode (rewritten on Vercel by scripts/write-config.mjs)
+  vercel.json             Vercel build settings
 ```
 
 **Changing the look:** edit the design tokens at the top of `frontend/src/styles.css`.
 **Changing the AI students:** edit `PERSONAS` in `backend/app/services/teaching_service.py`.
-**Changing the backend address:** edit `API_BASE` in `frontend/src/app/core/api.service.ts`.
+**Changing the backend address:** edit `frontend/public/config.js` locally; on Vercel set `PUPIL_API_URL`.
 
 ## Settings you're most likely to touch
 
@@ -223,12 +248,14 @@ frontend/
 | `CORS_ORIGINS` | Frontend addresses the backend accepts |
 | `LOCAL_CONTENT_DIR` | The only folder the local ingestion endpoint may read |
 | `CANVAS_BASE_URL` | Canvas site (defaults to RMIT's) |
+| `TRANSCRIBE_RECORDINGS`, `GRAPH_USE_LLM` | Off on the hosted server to fit the free tier; on locally. See `.env.example` for the rest. |
 
 ## Known limitations
 
 - Lecture recordings have to be added by hand. A connector for an approved lecture-capture system is defined but not built, because it needs API access granted by the university.
 - Quality of the AI student and grading depends on the model you run. Small local models can drift out of character or grade loosely.
 - The very first ingestion of a course can take a while, especially for recordings, because they are transcribed on your machine.
+- **On the free hosted setup:** recordings aren't transcribed (slides and notebooks are), the key ideas are found without AI help so they can be rougher, the server sleeps after 15 minutes idle and takes about a minute to wake, and the free AI tier has a daily limit. When it runs out, the AI student falls back to its simpler rule-based replies. DEPLOY.md explains each limit.
 
 ## Collaborating
 

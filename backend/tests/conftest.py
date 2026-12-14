@@ -100,15 +100,37 @@ def make_fake_mp4(path: Path) -> Path:
     return path
 
 
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
+
+
+def _reset_postgres(url: str) -> None:
+    import psycopg
+
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
+        conn.execute("CREATE SCHEMA public")
+
+
 @pytest.fixture(autouse=True)
 def db(tmp_path):
-    database = Database(url="", sqlite_path=str(tmp_path / "test.db"))
+    # TEST_DATABASE_URL=postgresql://... runs the whole suite against Postgres + pgvector,
+    # the same engine as the hosted deployment. Each test gets a fresh schema.
+    if TEST_DATABASE_URL:
+        _reset_postgres(TEST_DATABASE_URL)
+        database = Database(url=TEST_DATABASE_URL)
+    else:
+        database = Database(url="", sqlite_path=str(tmp_path / "test.db"))
     database.init_schema()
     set_db(database)
     set_academic_repo(SqlAcademicRepository(database))
     set_embedder(HashEmbedder())
     set_llm(None)
     yield database
+    if database.is_postgres:
+        try:
+            database.conn.close()
+        except Exception:
+            pass
     set_db(None)
     set_academic_repo(None)
     set_embedder(None)

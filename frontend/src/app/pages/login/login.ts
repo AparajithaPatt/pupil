@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
+import { APP_CONFIG } from '../../core/config';
 import { User } from '../../core/models';
 import { Avatar } from '../../shared/avatar/avatar';
 import { Brand } from '../../shared/brand/brand';
@@ -39,6 +40,8 @@ export class Login {
 
   /** Where to go after signing in (set by the auth guard). */
   private readonly destination: string = history.state?.from || '/';
+  protected readonly demoMode = APP_CONFIG.demoMode;
+  protected readonly deleted = !!history.state?.deleted;
 
   constructor() {
     if (this.auth.user()) this.router.navigate(['/'], { replaceUrl: true });
@@ -52,7 +55,8 @@ export class Login {
     this.busy.set(how);
     this.error.set('');
     req.subscribe({
-      next: () => this.router.navigateByUrl(this.destination, { replaceUrl: true }),
+      // a new account has nothing to teach yet, so go straight to connecting Canvas
+      next: () => this.router.navigateByUrl(this.isSignup && !this.demoMode ? '/courses' : this.destination, { replaceUrl: true }),
       error: (e: Error) => {
         this.busy.set(null);
         this.error.set(e.message);

@@ -217,3 +217,47 @@ export interface Assignment {
   upcoming: boolean;
   html_url: string | null;
 }
+
+/* ---------- Canvas connection and course loading (backend: /api/canvas/*, /api/courses/*) ---------- */
+
+export type CourseLoadState = 'not_loaded' | 'queued' | 'running' | 'completed' | 'failed' | 'interrupted';
+
+export interface CourseLoad {
+  course_id: string;
+  status: CourseLoadState;
+  stage?: string | null;
+  message?: string | null;
+  files_total?: number;
+  files_done?: number;
+  error?: string | null;
+  summary?: {
+    headline?: string;
+    files_found?: number;
+    processed?: number;
+    unchanged?: number;
+    failed?: string[];
+    recordings_skipped?: number;
+    locked?: number;
+    too_large?: number;
+    concepts?: number | null;
+  };
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface CanvasCourse {
+  course_id: string;
+  name: string | null;
+  code: string | null;
+  start_at: string | null;
+  end_at: string | null;
+  materials: number;
+  load: CourseLoad;
+}
+
+export interface CanvasStatus {
+  connected: boolean;
+  courses: CanvasCourse[];
+  server: { transcribes_recordings: boolean; canvas_url: string };
+  canvas_name?: string | null;
+}

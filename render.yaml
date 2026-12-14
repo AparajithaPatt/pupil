@@ -1,0 +1,33 @@
+# Render Blueprint for the Pupil backend. In Render: New → Blueprint → pick this repo.
+# You'll be asked for the values marked sync: false (see DEPLOY.md).
+services:
+  - type: web
+    name: pupil-api
+    runtime: docker
+    plan: free
+    region: singapore            # closest Render region to Australia; put Supabase in Singapore too
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL        # Supabase → Connect → "Session pooler" connection string
+        sync: false
+      - key: CORS_ORIGINS        # your Vercel address, e.g. https://pupil.vercel.app
+        sync: false
+      - key: OPENAI_API_KEY      # your Groq API key (gsk_...)
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FERNET_KEY          # encrypts Canvas tokens: keep a copy somewhere safe
+        generateValue: true
+      - key: OPENAI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL           # tried in order; each has its own free daily quota
+        value: openai/gpt-oss-120b,qwen/qwen3.6-27b,openai/gpt-oss-20b
+      - key: LLM_REASONING_EFFORT
+        value: low
+      - key: LLM_TIMEOUT_SECONDS
+        value: "30"
+      - key: CANVAS_BASE_URL
+        value: https://rmit.instructure.com

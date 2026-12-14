@@ -139,3 +139,19 @@ CREATE TABLE IF NOT EXISTS teach_turns (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_teach_turns_session ON teach_turns (user_id, session_id, seq);
+
+-- Progress of loading a course's Canvas material from the web app (one row per student + course).
+CREATE TABLE IF NOT EXISTS course_loads (
+    user_id     TEXT NOT NULL,
+    course_id   TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    stage       TEXT,
+    message     TEXT,
+    files_total INTEGER NOT NULL DEFAULT 0,
+    files_done  INTEGER NOT NULL DEFAULT 0,
+    error       TEXT,
+    summary     TEXT NOT NULL DEFAULT '{}',
+    started_at  TEXT,
+    finished_at TEXT,
+    PRIMARY KEY (user_id, course_id)
+);

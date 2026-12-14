@@ -55,17 +55,23 @@
         </p>
       </div>
 
-      <button type="button" class="btn-sso" (click)="continueWithCanvas()" [disabled]="!!busy()">
-        <span class="btn-sso__mark">
-          <svg appIcon name="cap" [size]="20"></svg>
-        </span>
-        {{ busy() === 'canvas' ? 'Connecting to Canvas…' : 'Continue with Canvas' }}
-      </button>
-      <p class="fine-print">Demo build: signs you in as the demo student whose Canvas course has been synced.</p>
+      @if (deleted) {
+        <p class="callout" role="status">Your account and all of its data have been deleted.</p>
+      }
 
-      <div class="divider-label">
-        <span>or with your email</span>
-      </div>
+      @if (demoMode) {
+        <button type="button" class="btn-sso" (click)="continueWithCanvas()" [disabled]="!!busy()">
+          <span class="btn-sso__mark">
+            <svg appIcon name="cap" [size]="20"></svg>
+          </span>
+          {{ busy() === 'canvas' ? 'Connecting to Canvas…' : 'Continue with Canvas' }}
+        </button>
+        <p class="fine-print">Demo build: signs you in as the demo student whose Canvas course has been synced.</p>
+
+        <div class="divider-label">
+          <span>or with your email</span>
+        </div>
+      }
 
       <form class="stack gap-16" (submit)="submit($event)" novalidate>
         @if (isSignup) {
@@ -130,6 +136,14 @@
 
         @if (error()) {
           <p class="form-error" role="alert">{{ error() }}</p>
+        }
+
+        @if (isSignup) {
+          <p class="fine-print">
+            After signing up you'll connect Canvas so Pupil can read your course slides. Pupil stores your account,
+            the course material you choose to load and your teaching sessions, and you can delete all of it at any
+            time from the Courses page.
+          </p>
         }
 
         <button type="submit" class="btn btn--violet btn--lg btn--block" [disabled]="!!busy()">

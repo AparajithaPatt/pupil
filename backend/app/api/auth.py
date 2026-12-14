@@ -7,11 +7,12 @@ import logging
 import re
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import ValidationError
 
 from app.core.auth import CurrentUser
 from app.core.config import get_settings
+from app.core.ratelimit import by_ip
 from app.core.security import (
     create_access_token,
     encrypt_secret,
@@ -21,7 +22,7 @@ from app.core.security import (
     verify_password,
 )
 from app.database.academic_repository import get_academic_repo
-from app.models.schemas import CanvasTokenUpdate, LoginRequest, SignupRequest, TokenResponse
+from app.models.schemas import CanvasTokenUpdate, DeleteAccountRequest, LoginRequest, SignupRequest, TokenResponse
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["auth"])
@@ -49,8 +50,13 @@ async def _payload(request: Request, model):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, e.errors(include_url=False, include_context=False))
 
 
-@router.post("/signup", status_code=201)
+_auth_limit = Depends(by_ip("auth", lambda: get_settings().auth_rate_per_minute))
+
+
+@router.post("/signup", status_code=201, dependencies=[_auth_limit])
 async def signup(request: Request):
+    if not get_settings().allow_signup:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign-ups are closed at the moment")
     body: SignupRequest = await _payload(request, SignupRequest)
     repo = get_academic_repo()
     email = body.email.lower()
@@ -69,7 +75,7 @@ async def signup(request: Request):
     return {"message": "User created successfully", "data": {"user_id": user_id, "email": email}}
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[_auth_limit])
 async def login(request: Request):
     body: LoginRequest = await _payload(request, LoginRequest)
     repo = get_academic_repo()
@@ -108,3 +114,17 @@ def me(user_id: str = CurrentUser):
 def update_canvas_token(body: CanvasTokenUpdate, user_id: str = CurrentUser):
     get_academic_repo().update_user(user_id, {"api_token": encrypt_secret(body.api_token.strip())})
     return {"message": "Canvas token updated"}
+
+
+@router.delete("/me")
+def delete_account(body: DeleteAccountRequest, user_id: str = CurrentUser):
+    """Delete the account and everything stored for it (courses, materials, graph, sessions).
+    Asks for the password again so a stolen session token alone can't wipe an account."""
+    from app.services.account_service import delete_user_data
+
+    user = get_academic_repo().get_user(user_id)
+    if not user or not verify_password(body.password, user.get("password")):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Password is incorrect")
+    removed = delete_user_data(user_id)
+    log.info("Deleted account and %d stored rows", removed)
+    return {"message": "Your account and all of its data have been deleted"}

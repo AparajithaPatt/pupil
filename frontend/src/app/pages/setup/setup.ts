@@ -1,3 +1,4 @@
+import { APP_CONFIG } from '../../core/config';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -32,6 +33,7 @@ export class Setup {
   private readonly router = inject(Router);
 
   protected readonly apiBase = API_BASE;
+  protected readonly demoMode = APP_CONFIG.demoMode;
   protected readonly personaList = Object.values(PERSONAS);
   protected readonly personas = PERSONAS;
   protected readonly lengths = [10, 15, 25];

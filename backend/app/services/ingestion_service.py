@@ -84,6 +84,10 @@ class IngestionService:
             courses.add((res.user_id, res.canvas_course_id))
             try:
                 outcome = self.ingest_resource(res, force=force)
+            except video_service.TranscriptionDisabled as e:
+                self.resources.set_status(res.user_id, res.resource_id, IngestionStatus.SKIPPED, error=str(e))
+                report.skipped.append(res.title)
+                continue
             except Exception as e:  # one bad file must not stop the batch
                 log.exception("Ingestion failed for %s", res.title)
                 self.resources.set_status(res.user_id, res.resource_id, IngestionStatus.FAILED, error=str(e)[:500])

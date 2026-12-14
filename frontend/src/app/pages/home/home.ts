@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { APP_CONFIG } from '../../core/config';
 import { CURRENT_WEEK, GAPS, PERSONAS, STATUS_LABELS, STREAK, SUBJECTS } from '../../core/mock-data';
 import { Assignment, Gap, SessionState, SessionSummary, Subject } from '../../core/models';
 import { Avatar } from '../../shared/avatar/avatar';
@@ -49,6 +50,11 @@ export class Home {
     ['Teach a confused student', "Explain it out loud. They push back where you're vague."],
     ['See your map', 'Find out what you really understand before the exam does.'],
   ];
+
+  /** Hosted app: no sample data. These drive the "get started" and error states instead. */
+  protected readonly demoMode = APP_CONFIG.demoMode;
+  protected readonly loadError = signal('');
+  protected readonly isEmpty = computed(() => !this.usingMock() && this.subjects()?.length === 0);
 
   protected readonly syncState = signal<'idle' | 'syncing' | 'done'>('idle');
   protected readonly syncError = signal('');
@@ -106,12 +112,21 @@ export class Home {
         if (refresh) this.syncState.set('done');
         this.loadActivity();
       },
-      error: () => {
+      error: (e: Error) => {
+        if (refresh) this.syncState.set('idle');
+        if (!APP_CONFIG.demoMode) {
+          this.loadError.set(e.message);
+          return;
+        }
         this.subjects.set(SUBJECTS);
         this.usingMock.set(true);
-        if (refresh) this.syncState.set('idle');
       },
     });
+  }
+
+  protected retry(): void {
+    this.loadError.set('');
+    this.load(false);
   }
 
   private loadActivity(): void {

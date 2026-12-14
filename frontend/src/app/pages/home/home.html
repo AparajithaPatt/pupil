@@ -16,6 +16,35 @@
     </div>
   </header>
 
+  @if (loadError()) {
+    <section class="card stack gap-14">
+      <h2 class="card-title">Couldn't load your subjects</h2>
+      <p class="label-muted">{{ loadError() }}</p>
+      <div><button type="button" class="btn btn--violet" (click)="retry()">Try again</button></div>
+    </section>
+  } @else if (isEmpty()) {
+    <section class="hero">
+      <div class="hero__body">
+        <span class="eyebrow">GET STARTED</span>
+        <h2 class="hero__title">Pip hasn't got any notes yet.</h2>
+        <p>
+          Connect your Canvas account and load a course. Pupil reads the slides and lab notebooks, then Pip, Sage and
+          Milo will have questions only you can answer.
+        </p>
+        <div class="hero__actions">
+          <a routerLink="/courses" class="btn btn--lime btn--lg">
+            Connect Canvas and load a course <svg appIcon name="arrowRight" [size]="18" [stroke]="2"></svg>
+          </a>
+        </div>
+      </div>
+      <div class="hero__pip">
+        <div class="bubble">I'm ready to learn whenever you are!</div>
+        <div class="bob">
+          <svg appAvatar persona="pip" [size]="150" [onDark]="true" label="Pip, the curious student"></svg>
+        </div>
+      </div>
+    </section>
+  } @else {
   @if (syncError()) {
     <p class="form-error">Canvas sync failed: {{ syncError() }}</p>
   }
@@ -177,4 +206,5 @@
       }
     </div>
   </section>
+  }
 </div>

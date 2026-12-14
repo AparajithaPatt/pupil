@@ -5,10 +5,12 @@
     <section class="card stack gap-14">
       <h2 class="card-title">Couldn't load your subjects</h2>
       <p class="label-muted">{{ subjectsError() }}</p>
-      <p class="fine-print">
-        Start the backend in a terminal: <code>cd backend</code>, <code>source .venv/bin/activate</code>,
-        <code>uvicorn app.main:app --reload --port 8000</code>. It should be reachable at {{ apiBase }}.
-      </p>
+      @if (demoMode) {
+        <p class="fine-print">
+          Start the backend in a terminal: <code>cd backend</code>, <code>source .venv/bin/activate</code>,
+          <code>uvicorn app.main:app --reload --port 8000</code>. It should be reachable at {{ apiBase }}.
+        </p>
+      }
       <div>
         <button type="button" class="btn btn--violet" (click)="loadSubjects()">Try again</button>
       </div>
@@ -21,8 +23,12 @@
     <section class="card stack gap-14">
       <div class="info-bar">
         <svg appIcon name="sync" [size]="20" [class.spin]="!subjects()" style="color: var(--violet)"></svg>
-        {{ subjects() ? 'No subjects with weekly modules found on Canvas.' : 'Loading your subjects from Canvas…' }}
+        {{ subjects() ? 'No courses loaded yet.' : 'Loading your subjects…' }}
       </div>
+      @if (subjects()) {
+        <p class="label-muted">Load a course from Canvas first, then come back here to teach it.</p>
+        <div><a routerLink="/courses" class="btn btn--violet">Go to your courses</a></div>
+      }
     </section>
   </div>
 } @else {

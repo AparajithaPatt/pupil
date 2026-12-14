@@ -50,9 +50,15 @@ class HashEmbedder:
 
 class FastEmbedEmbedder:
     def __init__(self, model: str, dim: int):
+        import os
+
         from fastembed import TextEmbedding
 
-        self.model = TextEmbedding(model_name=model)
+        # FASTEMBED_CACHE_PATH: where the model files live (baked into the Docker image, so a cold
+        # start doesn't download them). EMBED_THREADS=1 keeps memory low on small servers.
+        threads = int(os.getenv("EMBED_THREADS", "0")) or None
+        self.model = TextEmbedding(model_name=model, cache_dir=os.getenv("FASTEMBED_CACHE_PATH") or None,
+                                   threads=threads)
         self.dim = dim
         self.name = f"fastembed:{model}"
 

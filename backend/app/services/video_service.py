@@ -147,6 +147,10 @@ def parse_subtitles(raw: str) -> list[TranscriptSegment]:
     return segs
 
 
+class TranscriptionDisabled(RuntimeError):
+    """Raised when a recording has no captions and TRANSCRIBE_RECORDINGS is off (free hosting)."""
+
+
 def get_transcript(
     video_path: Path,
     content_hash: str,
@@ -161,6 +165,8 @@ def get_transcript(
     if cache.exists():
         data = json.loads(cache.read_text())
         return [TranscriptSegment(**s) for s in data["segments"]], data.get("method", "cache")
+    if transcriber is None and not get_settings().transcribe_recordings:
+        raise TranscriptionDisabled("Recording skipped: it has no captions, and transcription is switched off on this server")
     transcriber = transcriber or FasterWhisperTranscriber()
     log.info("Transcribing %s with %s", video_path.name, transcriber.name)
     if isinstance(transcriber, FasterWhisperTranscriber):

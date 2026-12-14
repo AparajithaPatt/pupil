@@ -1,1 +1,12 @@
+@if (server.state() === 'waking') {
+  <div class="server-banner" role="status">
+    <span class="server-banner__dot" aria-hidden="true"></span>
+    Waking up the Pupil server. On the free plan this can take up to a minute after it's been idle.
+  </div>
+} @else if (server.state() === 'down') {
+  <div class="server-banner server-banner--down" role="alert">
+    The Pupil server isn't responding right now.
+    <button type="button" class="link-btn" (click)="server.check()">Try again</button>
+  </div>
+}
 <router-outlet />

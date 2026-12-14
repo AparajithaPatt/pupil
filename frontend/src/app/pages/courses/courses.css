@@ -1,0 +1,109 @@
+:host {
+  display: contents;
+}
+
+.connect {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 760px;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.steps li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.steps li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.steps .link-strong {
+  min-height: 32px;
+  gap: 6px;
+}
+
+.callout--ok {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.course-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.course {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.course--ready {
+  border-color: var(--teal);
+}
+.course__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.course__name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.course .form-error {
+  font-size: 13px;
+}
+
+.progress--violet > span {
+  background: var(--violet);
+  transition: width 0.4s ease;
+}
+
+.older-toggle {
+  align-self: flex-start;
+}
+
+.data-card {
+  max-width: 760px;
+}
+.delete-box {
+  border: 1px solid var(--red-soft);
+  background: var(--red-tint);
+  border-radius: 16px;
+  padding: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.btn--danger:hover {
+  border-color: var(--red);
+  color: var(--red-ink);
+}
+.btn--danger-solid {
+  background: var(--red);
+  color: #fff;
+}
+.btn--danger-solid:hover:not(:disabled) {
+  background: var(--red-ink);
+  color: #fff;
+}

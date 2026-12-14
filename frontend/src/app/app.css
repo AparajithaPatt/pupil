@@ -1,3 +1,39 @@
 :host {
   display: contents;
 }
+
+.server-banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--violet-tint);
+  color: var(--violet-ink);
+  border-bottom: 1px solid var(--violet-soft);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+.server-banner--down {
+  background: var(--red-tint);
+  color: var(--red-ink);
+  border-bottom-color: var(--red-soft);
+}
+.server-banner__dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--violet);
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-banner__dot { animation: none; }
+}
