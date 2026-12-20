@@ -1,0 +1,273 @@
+<div class="container gap-28">
+  <header class="page-head">
+    <div class="stack gap-10">
+      <span class="pill">Canvas</span>
+      <h1 class="page-title">Your courses</h1>
+      <p class="lede">
+        Pupil reads your slides and lab notebooks from Canvas, so your AI students only know what your lecturers taught.
+      </p>
+    </div>
+  </header>
+
+  @if (loadError()) {
+    <section class="card stack gap-14">
+      <h2 class="card-title">Couldn't load your courses</h2>
+      <p class="label-muted">{{ loadError() }}</p>
+      <div><button type="button" class="btn btn--violet" (click)="refresh()">Try again</button></div>
+    </section>
+  } @else if (!status()) {
+    <section class="card">
+      <div class="info-bar">
+        <svg appIcon name="sync" [size]="20" class="spin" style="color: var(--violet)"></svg>
+        Checking your Canvas connection…
+      </div>
+    </section>
+  } @else if (!status()!.connected) {
+    <!-- Step 1: connect Canvas -->
+    <section class="card connect">
+      <div class="connect__intro stack gap-10">
+        <h2 class="card-title">Connect your Canvas account</h2>
+        <p class="label-muted">
+          Canvas lets you create a personal access token: a long password that lets Pupil read your courses. It takes
+          about a minute.
+        </p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <span class="step-num">1</span>
+          <div>
+            <strong>Open your Canvas settings.</strong>
+            <a [href]="settingsUrl()" target="_blank" rel="noopener" class="link-strong">
+              Canvas → Account → Settings <svg appIcon name="arrowRight" [size]="14" [stroke]="2"></svg>
+            </a>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">2</span>
+          <div>
+            <strong>Scroll to "Approved integrations" and click "+ New access token".</strong>
+            <span class="fine-print">For the purpose, type "Pupil". You can set it to expire at the end of semester.</span>
+          </div>
+        </li>
+        <li>
+          <span class="step-num">3</span>
+          <div>
+            <strong>Copy the token and paste it below.</strong>
+            <span class="fine-print">Canvas only shows it once, so copy it before closing that window.</span>
+          </div>
+        </li>
+      </ol>
+
+      <form class="stack gap-14" (submit)="connect($event)" novalidate>
+        <div class="field">
+          <label for="canvas-token">Canvas access token</label>
+          <div class="input-wrap">
+            <input
+              id="canvas-token"
+              class="input"
+              [type]="showToken() ? 'text' : 'password'"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Paste your token here"
+              [value]="token()"
+              (input)="token.set(value($event))"
+            />
+            <button
+              type="button"
+              class="input-wrap__reveal"
+              (click)="showToken.set(!showToken())"
+              [attr.aria-label]="showToken() ? 'Hide token' : 'Show token'"
+            >
+              <svg appIcon [name]="showToken() ? 'eyeOff' : 'eye'" [size]="20"></svg>
+            </button>
+          </div>
+        </div>
+        @if (connectError()) {
+          <p class="form-error" role="alert">{{ connectError() }}</p>
+        }
+        <div class="row wrap gap-12">
+          <button type="submit" class="btn btn--violet btn--lg" [disabled]="connecting()">
+            <svg appIcon [name]="connecting() ? 'sync' : 'link'" [size]="18" [class.spin]="connecting()"></svg>
+            {{ connecting() ? 'Checking with Canvas…' : 'Connect Canvas' }}
+          </button>
+        </div>
+        <p class="fine-print">
+          Your token is encrypted on the Pupil server and is never sent back to your browser. Pupil only uses it to
+          read your courses: it never posts, submits or changes anything in Canvas. You can disconnect here any time,
+          and delete the token in Canvas to revoke it completely.
+        </p>
+      </form>
+    </section>
+  } @else {
+    @if (justConnected()) {
+      <p class="callout callout--ok" role="status">
+        <svg appIcon name="check" [size]="18" [stroke]="2.5"></svg>
+        Connected to Canvas as {{ justConnected() }}. Now load the courses you want to study.
+      </p>
+    }
+
+    <!-- Step 2: load courses -->
+    <section class="stack gap-16">
+      <div class="section-head">
+        <h2 class="section-title">This semester</h2>
+        <button type="button" class="link-btn" (click)="refresh()">Refresh</button>
+      </div>
+
+      @if (!current().length) {
+        <section class="card">
+          <p class="label-muted">No current courses found on Canvas. Your older courses are listed below.</p>
+        </section>
+      }
+
+      <div class="course-list">
+        @for (c of current(); track c.course_id) {
+          <ng-container *ngTemplateOutlet="courseRow; context: { $implicit: c }"></ng-container>
+        }
+      </div>
+
+      @if (older().length) {
+        <button type="button" class="link-btn older-toggle" (click)="showOlder.set(!showOlder())" [attr.aria-expanded]="showOlder()">
+          {{ showOlder() ? 'Hide' : 'Show' }} {{ older().length }} older course{{ older().length === 1 ? '' : 's' }}
+        </button>
+        @if (showOlder()) {
+          <div class="course-list">
+            @for (c of older(); track c.course_id) {
+              <ng-container *ngTemplateOutlet="courseRow; context: { $implicit: c }"></ng-container>
+            }
+          </div>
+        }
+      }
+
+      @if (!status()!.server.transcribes_recordings) {
+        <p class="fine-print">
+          Pupil reads slides (PDF) and lab notebooks. Lecture recordings aren't transcribed on this server yet, and
+          recordings in Echo360 or similar tools can't be read without the university's approval.
+        </p>
+      }
+    </section>
+  }
+
+  @if (status()) {
+    <!-- Your data -->
+    <section class="card stack gap-16 data-card">
+      <h2 class="card-title card-title--md">Your data</h2>
+      <p class="label-muted">
+        Pupil stores your account, the text of the course material you load, your teaching sessions and your
+        Understanding Maps. Only you can see them.
+      </p>
+      <div class="row wrap gap-12">
+        @if (status()!.connected) {
+          <button type="button" class="btn btn--ghost" (click)="disconnect()">
+            <svg appIcon name="link" [size]="18"></svg> Disconnect Canvas
+          </button>
+        }
+        <button type="button" class="btn btn--ghost btn--danger" (click)="deleteOpen.set(!deleteOpen())" [attr.aria-expanded]="deleteOpen()">
+          <svg appIcon name="trash" [size]="18"></svg> Delete my account
+        </button>
+      </div>
+      @if (deleteOpen()) {
+        <form class="delete-box stack gap-12" (submit)="deleteAccount($event)" novalidate>
+          <p>
+            <strong>This permanently deletes your account and everything Pupil has stored for you.</strong>
+            It can't be undone.
+          </p>
+          <div class="field">
+            <label for="delete-password">Type your password to confirm</label>
+            <input
+              id="delete-password"
+              class="input"
+              type="password"
+              autocomplete="current-password"
+              [value]="deletePassword()"
+              (input)="deletePassword.set(value($event))"
+            />
+          </div>
+          @if (deleteError()) {
+            <p class="form-error" role="alert">{{ deleteError() }}</p>
+          }
+          <div class="row wrap gap-12">
+            <button type="submit" class="btn btn--danger-solid" [disabled]="deleting()">
+              {{ deleting() ? 'Deleting…' : 'Delete everything' }}
+            </button>
+            <button type="button" class="btn btn--ghost" (click)="deleteOpen.set(false)">Cancel</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+</div>
+
+<ng-template #courseRow let-c>
+  <article class="course" [class.course--ready]="c.materials > 0">
+    <div class="course__head">
+      <div class="stack gap-4">
+        <span class="code">{{ c.code || 'Course' }}{{ term(c) ? ' · ' + term(c) : '' }}</span>
+        <h3 class="course__name">{{ c.name || 'Untitled course' }}</h3>
+      </div>
+      @if (isActive(c)) {
+        <span class="badge badge--new">Loading</span>
+      } @else if (c.materials > 0) {
+        <span class="badge badge--ok">Ready</span>
+      } @else if (c.load.status === 'failed' || c.load.status === 'interrupted') {
+        <span class="badge badge--gap">{{ c.load.status === 'failed' ? 'Failed' : 'Interrupted' }}</span>
+      }
+    </div>
+
+    @if (isActive(c)) {
+      <div class="stack gap-8" aria-live="polite">
+        <div class="row-between small-text">
+          <strong>{{ c.load.stage || 'Starting' }}</strong>
+          @if (c.load.files_total) {
+            <span class="muted">{{ c.load.files_done || 0 }} of {{ c.load.files_total }} files</span>
+          }
+        </div>
+        <div
+          class="progress progress--violet"
+          role="progressbar"
+          aria-label="Loading progress"
+          [attr.aria-valuenow]="percent(c.load)"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <span [style.width.%]="percent(c.load)"></span>
+        </div>
+        <span class="small-text muted">{{ c.load.message || 'Working…' }}</span>
+        <span class="fine-print">You can leave this page. Loading carries on, and the course appears here when it's ready.</span>
+      </div>
+    } @else {
+      @if (summaryLine(c)) {
+        <p class="small-text muted">{{ summaryLine(c) }}</p>
+      }
+      @if (c.load.error) {
+        <p class="form-error" role="alert">{{ c.load.error }}</p>
+      } @else if (c.load.status === 'interrupted') {
+        <p class="small-text muted">{{ c.load.message }}</p>
+      }
+      @if (courseError()[c.course_id]) {
+        <p class="form-error" role="alert">{{ courseError()[c.course_id] }}</p>
+      }
+      <div class="row wrap gap-10">
+        @if (c.materials > 0) {
+          <a routerLink="/setup" [state]="teachState(c)" class="btn btn--violet">
+            Teach this course <svg appIcon name="arrowRight" [size]="16" [stroke]="2"></svg>
+          </a>
+          <button type="button" class="btn btn--ghost" (click)="load(c)">
+            <svg appIcon name="sync" [size]="16"></svg> Check for new files
+          </button>
+          @if (confirmRemove() === c.course_id) {
+            <button type="button" class="btn btn--danger-solid" (click)="remove(c)">Remove material</button>
+            <button type="button" class="btn btn--ghost" (click)="confirmRemove.set(null)">Keep it</button>
+          } @else {
+            <button type="button" class="link-btn" (click)="confirmRemove.set(c.course_id)">Remove</button>
+          }
+        } @else {
+          <button type="button" class="btn btn--dark" (click)="load(c)">
+            <svg appIcon name="download" [size]="16"></svg>
+            {{ c.load.status === 'failed' || c.load.status === 'interrupted' ? 'Try again' : 'Load this course' }}
+          </button>
+        }
+      </div>
+    }
+  </article>
+</ng-template>

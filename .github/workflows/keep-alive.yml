@@ -1,0 +1,23 @@
+name: Keep the free database awake
+
+# A free Supabase project pauses after a week without database activity, and a free Render
+# service sleeps after 15 minutes. This pings the backend twice a week so the database stays up
+# during quiet weeks (e.g. holidays). Set the repository variable PUPIL_API_URL first:
+# GitHub → Settings → Secrets and variables → Actions → Variables → New repository variable.
+on:
+  schedule:
+    - cron: "17 3 * * 1,4"   # Mondays and Thursdays, 03:17 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.PUPIL_API_URL != '' }}
+    steps:
+      - name: Wake the server and touch the database
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 90 "${{ vars.PUPIL_API_URL }}/api/health?deep=1"; then exit 0; fi
+            echo "Not up yet (attempt $i), waiting..."; sleep 30
+          done
+          exit 1

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
 
-from app.api import academic, auth, canvas, ingestion, pupil, query, resources, study
+from app.api import academic, auth, canvas, courses, ingestion, pupil, query, resources, study
 from app.core.config import get_settings
 from app.core.security import configure_logging
 
@@ -29,6 +29,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        allow_origin_regex=settings.cors_origin_regex or None,
         allow_credentials=False,  # bearer tokens, not cookies
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
@@ -52,9 +53,24 @@ def create_app() -> FastAPI:
                 "storage": "postgres" if settings.use_postgres else "sqlite"}
 
     for r in (auth.router, academic.router, query.router, canvas.router, ingestion.router, resources.router, study.router,
-              pupil.router):
+              pupil.router, courses.router):
         app.include_router(r)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    @app.on_event("startup")
+    def _startup() -> None:
+        # create tables on first boot, and mark course loads cut off by a restart as interrupted
+        try:
+            from app.database.db import get_db
+            from app.services.course_load_service import CourseLoadRepository
+
+            get_db()
+            n = CourseLoadRepository().mark_interrupted()
+            if n:
+                log.info("Marked %d unfinished course loads as interrupted", n)
+        except Exception:
+            log.exception("Startup database check failed")
+
     return app
 
 

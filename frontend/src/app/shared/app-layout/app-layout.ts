@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, merge } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { APP_CONFIG } from '../../core/config';
 import { Brand } from '../brand/brand';
 import { Icon } from '../icon/icon';
 
@@ -20,27 +23,42 @@ export class AppLayout {
 
   protected readonly nav = [
     { to: '/', label: 'Home', icon: 'home', exact: true },
-    { to: '/setup', label: 'Subjects', icon: 'book', exact: false },
+    { to: '/setup', label: 'Teach', icon: 'book', exact: false },
     { to: '/map', label: 'Understanding maps', icon: 'map', exact: false },
     { to: '/ask', label: 'Ask Pupil', icon: 'bulb', exact: false },
-    { to: '/session', label: 'Past sessions', icon: 'clock', exact: false },
+    { to: '/courses', label: 'Courses', icon: 'link', exact: false },
+    ...(APP_CONFIG.demoMode ? [{ to: '/session', label: 'Past sessions', icon: 'clock', exact: false }] : []),
   ];
 
   /** Text for the "Canvas connected" card, from the backend. */
   protected readonly syncStatus = signal<{ ok: boolean; text: string }>({ ok: true, text: 'Checking Canvas…' });
 
   constructor() {
-    const syncedAt = new Date();
-    this.api.getSubjects().subscribe({
-      next: (r) => {
-        const n = r.subjects.length;
-        const time = syncedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        this.syncStatus.set({
-          ok: true,
-          text: `Synced ${time} · ${n} subject${n === 1 ? '' : 's'} · Week ${r.currentWeek}`,
-        });
+    this.refreshStatus();
+    // connecting Canvas or loading a course changes this, so re-check after every page change
+    merge(this.router.events.pipe(filter((e) => e instanceof NavigationEnd)), this.api.canvasChanged)
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .subscribe(() => this.refreshStatus());
+  }
+
+  private refreshStatus(): void {
+    this.api.canvasStatus().subscribe({
+      next: (s) => {
+        const loaded = s.courses.filter((c) => c.materials > 0).length;
+        const loading = s.courses.some((c) => c.load.status === 'queued' || c.load.status === 'running');
+        this.syncStatus.set(
+          !s.connected
+            ? { ok: false, text: 'Connect Canvas to load your courses' }
+            : {
+                ok: true,
+                text: loading
+                  ? 'Loading a course…'
+                  : `${loaded} course${loaded === 1 ? '' : 's'} ready to teach`,
+              },
+        );
       },
-      error: () => this.syncStatus.set({ ok: false, text: 'Backend not running' }),
+      error: () =>
+        this.syncStatus.set({ ok: false, text: APP_CONFIG.demoMode ? 'Backend not running' : 'Server unavailable' }),
     });
   }
 

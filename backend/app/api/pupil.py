@@ -14,6 +14,7 @@ from fastapi.responses import Response
 
 from app.core.auth import CurrentUser
 from app.core.config import get_settings
+from app.core.ratelimit import check
 from app.core.security import create_access_token
 from app.database.academic_repository import get_academic_repo
 from app.models.schemas import TeachReteachRequest, TeachStartRequest, TeachTurnRequest
@@ -43,8 +44,18 @@ def _ids(raw: str) -> set[str]:
 
 
 @router.get("/health")
-def health():
-    return {"ok": True}
+def health(deep: bool = False):
+    """?deep=1 also runs a tiny database query: used by the weekly keep-alive job, because a free
+    Supabase project pauses after a week without database activity."""
+    if not deep:
+        return {"ok": True}
+    from app.database.db import get_db
+
+    try:
+        get_db().fetchone("SELECT 1 AS one")
+        return {"ok": True, "database": "ok"}
+    except Exception:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Database unavailable")
 
 
 @router.post("/demo-login")
@@ -141,6 +152,7 @@ def get_session(session_id: str, user_id: str = CurrentUser):
 
 @router.post("/sessions/{session_id}/messages")
 def send_message(session_id: str, body: TeachTurnRequest, user_id: str = CurrentUser):
+    check(f"teach:user:{user_id}", get_settings().teach_rate_per_minute)
     return _guard(lambda: TeachingService().turn(user_id, session_id, body.text, body.via))
 
 

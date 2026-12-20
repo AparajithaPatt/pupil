@@ -49,11 +49,24 @@ def _jwt_secret() -> str:
 
 
 @lru_cache
+def _fernet_key(raw: str) -> bytes:
+    """Use FERNET_KEY as-is when it is a proper Fernet key; otherwise derive one from it. That lets a
+    host generate the secret (Render's generateValue isn't in Fernet's exact format)."""
+    import base64
+    import hashlib
+
+    try:
+        Fernet(raw.encode())
+        return raw.encode()
+    except (ValueError, TypeError):
+        return base64.urlsafe_b64encode(hashlib.sha256(raw.encode()).digest())
+
+
 def _fernet() -> Fernet:
     key = get_settings().fernet_key or _dev_secret(
         "FERNET_KEY", lambda: Fernet.generate_key().decode()
     )
-    return Fernet(key.encode())
+    return Fernet(_fernet_key(key))
 
 
 # --------------------------------------------------------------------------- passwords

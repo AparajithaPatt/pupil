@@ -3,13 +3,16 @@
  * -----------------
  * Talks to the FastAPI server in backend/ (uvicorn app.main:app --port 8000).
  * Every request carries the backend-issued bearer token (see auth.interceptor.ts).
- * To use another address, change API_BASE below.
+ * The address comes from public/config.js (see core/config.ts).
  */
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, shareReplay, throwError } from 'rxjs';
+import { Observable, Subject, catchError, shareReplay, tap, throwError } from 'rxjs';
+import { APP_CONFIG } from './config';
 import {
   Assignment,
+  CanvasStatus,
+  CourseLoad,
   ChatAnswer,
   Gap,
   Material,
@@ -20,7 +23,7 @@ import {
   UnderstandingMapData,
 } from './models';
 
-export const API_BASE = 'http://localhost:8000';
+export const API_BASE = APP_CONFIG.apiBase;
 
 /** Which weeks a request is about: one week, weeks 1..N, or any combination. */
 export interface WeekScope {
@@ -187,6 +190,68 @@ export class ApiService {
       .pipe(catchError((e) => throwError(() => friendlyError(e))));
   }
 
+  // ---------------------------------------------------------------- Canvas connection + course loading
+  /** Fires when the Canvas connection or a course's loaded material changes (the sidebar listens). */
+  readonly canvasChanged = new Subject<void>();
+
+  /** Is Canvas connected, and each course with how much of it has been loaded. */
+  canvasStatus(): Observable<CanvasStatus> {
+    return this.http.get<CanvasStatus>(`${API_BASE}/api/canvas/status`).pipe(catchError((e) => throwError(() => friendlyError(e))));
+  }
+
+  /** Checks the Canvas access token with Canvas, stores it encrypted on the server, and syncs courses. */
+  connectCanvas(token: string): Observable<CanvasStatus> {
+    return this.http
+      .post<CanvasStatus>(`${API_BASE}/api/canvas/connect`, { api_token: token })
+      .pipe(
+        tap(() => this.canvasChanged.next()),
+        catchError((e) => throwError(() => friendlyError(e))),
+      );
+  }
+
+  disconnectCanvas(): Observable<unknown> {
+    return this.http.delete(`${API_BASE}/api/canvas`).pipe(
+      tap(() => this.canvasChanged.next()),
+      catchError((e) => throwError(() => friendlyError(e))),
+    );
+  }
+
+  /** Start (or resume) loading a course's slides and notebooks from Canvas. Runs in the background. */
+  loadCourse(courseId: string): Observable<CourseLoad> {
+    this.subjects$ = undefined;
+    return this.http
+      .post<CourseLoad>(`${API_BASE}/api/courses/${courseId}/load`, {})
+      .pipe(catchError((e) => throwError(() => friendlyError(e))));
+  }
+
+  courseLoadStatus(courseId: string): Observable<CourseLoad> {
+    return this.http
+      .get<CourseLoad>(`${API_BASE}/api/courses/${courseId}/load`)
+      .pipe(catchError((e) => throwError(() => friendlyError(e))));
+  }
+
+  removeCourseContent(courseId: string): Observable<unknown> {
+    this.subjects$ = undefined;
+    this.materialsCache.clear();
+    return this.http
+      .delete(`${API_BASE}/api/courses/${courseId}/content`)
+      .pipe(catchError((e) => throwError(() => friendlyError(e))));
+  }
+
+  /** Deletes the account and everything stored for it. Needs the password again. */
+  deleteAccount(password: string): Observable<unknown> {
+    return this.http
+      .delete(`${API_BASE}/me`, { body: { password } })
+      .pipe(catchError((e) => throwError(() => friendlyError(e))));
+  }
+
+  /** Forget cached subjects so the next read fetches fresh ones (after loading a course). */
+  invalidate(): void {
+    this.subjects$ = undefined;
+    this.materialsCache.clear();
+    this.canvasChanged.next();
+  }
+
   getAssignments(): Observable<Assignment[]> {
     return this.http.get<Assignment[]>(`${API_BASE}/me/assignments`).pipe(catchError((e) => throwError(() => friendlyError(e))));
   }
@@ -194,7 +259,14 @@ export class ApiService {
 
 export function friendlyError(e: unknown): Error {
   if (e instanceof HttpErrorResponse) {
-    if (e.status === 0) return new Error(`Can't reach the Pupil backend at ${API_BASE}. Is it running?`);
+    if (e.status === 0) {
+      return new Error(
+        APP_CONFIG.demoMode
+          ? `Can't reach the Pupil backend at ${API_BASE}. Is it running?`
+          : "Can't reach the Pupil server. If it was asleep it can take up to a minute to wake up, so try again shortly.",
+      );
+    }
+    if (e.status === 429) return new Error('Too many requests. Please wait a minute and try again.');
     const detail = e.error && (e.error as { detail?: unknown }).detail;
     if (typeof detail === 'string') return new Error(detail);
     return new Error(`${e.status} ${e.statusText}`);

@@ -17,13 +17,13 @@
     </div>
 
     <div class="sidebar__footer">
-      <div class="sync-card">
+      <a class="sync-card" routerLink="/courses">
         <div class="sync-card__title">
-          <span class="status-dot" [style.background]="syncStatus().ok ? null : 'var(--red)'"></span>
+          <span class="status-dot" [style.background]="syncStatus().ok ? null : 'var(--amber-bar)'"></span>
           {{ syncStatus().ok ? 'Canvas connected' : 'Canvas not connected' }}
         </div>
         <div class="sync-card__sub">{{ syncStatus().text }}</div>
-      </div>
+      </a>
 
       <div class="user-row">
         <span class="avatar-initial avatar-initial--sm" aria-hidden="true">

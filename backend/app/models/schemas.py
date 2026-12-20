@@ -31,6 +31,10 @@ class CanvasTokenUpdate(BaseModel):
     api_token: str = Field(min_length=10, max_length=512)
 
 
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
 class QueryRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
